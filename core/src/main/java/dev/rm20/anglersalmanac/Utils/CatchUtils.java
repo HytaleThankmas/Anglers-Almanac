@@ -123,9 +123,10 @@ public class CatchUtils implements ICatchManager {
         String zone = "Unknown";
         int tier = 1;
 
-        if (player != null) {
+        if (player != null && player.getReference() != null) {
             try {
-                WorldMapTracker worldMapTracker = player.getWorldMapTracker();
+                PlayerRef playerRef = player.getReference().getStore().getComponent(player.getReference(), PlayerRef.getComponentType());
+                WorldMapTracker worldMapTracker = playerRef != null ? playerRef.getWorldMapTracker() : null;
                 if (worldMapTracker != null) {
                     WorldMapTracker.ZoneDiscoveryInfo currentZone = worldMapTracker.getCurrentZone();
                     if (currentZone != null) {

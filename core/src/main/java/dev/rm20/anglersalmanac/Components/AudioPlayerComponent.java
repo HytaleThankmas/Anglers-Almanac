@@ -8,6 +8,8 @@ import com.hypixel.hytale.math.vector.Vector3dUtil;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
 import com.hypixel.hytale.protocol.SoundCategory;
+import com.hypixel.hytale.server.core.asset.common.CommonAsset;
+import com.hypixel.hytale.server.core.asset.common.CommonAssetRegistry;
 import com.hypixel.hytale.server.core.asset.common.OggVorbisInfoCache;
 import com.hypixel.hytale.server.core.asset.type.soundevent.config.SoundEvent;
 import com.hypixel.hytale.server.core.asset.type.soundevent.config.SoundEventLayer;
@@ -78,17 +80,42 @@ public class AudioPlayerComponent implements Component<EntityStore> {
         var asset = SoundEvent.getAssetMap().getAsset(soundEventId);
         if(asset == null){
             AnglersAlmanac.LOGGER.atSevere().log("No sound file matching name %s found!", soundEventId);
+            return 0;
         }
 
         // Get duration from file info.
         SoundEventLayer layer = asset.getLayers()[0];
-        double durationSeconds = OggVorbisInfoCache.getNow(layer.getFiles()[0]).duration;
+        double durationSeconds = readOggDurationSeconds(layer.getFiles()[0]);
 
         // Convert to nanoseconds (without losing precision)
         BigDecimal secDecimal = BigDecimal.valueOf(durationSeconds);
         BigDecimal nanoMultiplier = new BigDecimal("1000000000");
 
         return secDecimal.multiply(nanoMultiplier).longValue();
+    }
+
+    private static double readOggDurationSeconds(String fileName) {
+        try {
+            OggVorbisInfoCache.OggVorbisInfo info = OggVorbisInfoCache.get(fileName);
+            CommonAsset asset = CommonAssetRegistry.getByName(fileName);
+            if (info == null || info.sampleRate <= 0 || asset == null) return 0;
+            byte[] data = asset.getBlob().join();
+            // Scan backward for the last OggS page header (27+ bytes) and read its 64-bit LE granule position at offset 6.
+            for (int i = data.length - 27; i >= 0; i--) {
+                if (data[i] == 'O' && data[i + 1] == 'g' && data[i + 2] == 'g' && data[i + 3] == 'S') {
+                    long granulePos = 0;
+                    for (int b = 0; b < 8; b++) {
+                        granulePos |= (long) (data[i + 6 + b] & 0xFF) << (8 * b);
+                    }
+                    if (granulePos > 0) {
+                        return (double) granulePos / info.sampleRate;
+                    }
+                }
+            }
+        } catch (Exception e) {
+            AnglersAlmanac.LOGGER.atWarning().log("Failed to read duration for %s: %s", fileName, e.getMessage());
+        }
+        return 0;
     }
 
     public long getDurationOf(String soundEventId){
