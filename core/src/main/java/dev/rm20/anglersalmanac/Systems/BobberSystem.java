@@ -54,66 +54,30 @@ public class BobberSystem extends EntityTickingSystem<EntityStore> {
                 if (uuidComponent != null) {
                     AnglersAlmanac.LOGGER.atInfo().log("No player found for BobberSystem: " + uuidComponent.getUuid());
                 }
-                try {
-                    commandBuffer.getExternalData().getWorld().execute(() -> {
-                        if (archetypeChunk.getReferenceTo(i).isValid()) {
-                            store.removeEntity(archetypeChunk.getReferenceTo(i), RemoveReason.REMOVE);
-                        } else {
-                            AnglersAlmanac.LOGGER.atWarning().log("Something went wrong with the bobber");
-                        }
-                    });
-                } catch (RuntimeException e) {
-                    AnglersAlmanac.LOGGER.atWarning().withCause(e).log("Failed to remove bobber");
-                }
+                removeBobber(archetypeChunk, i, store, commandBuffer, "Something went wrong with the bobber");
                 return;
             } else {
-                if (player.getReference() == null) {
+                Ref<EntityStore> playerRef = player.getReference();
+                if (playerRef == null || !playerRef.isValid() || playerRef.getStore() != store) {
                     AnglersAlmanac.LOGGER.atInfo().log("BobberSystem was attached to player that no longer is there, removing");
-                    try {
-                        commandBuffer.getExternalData().getWorld().execute(() -> {
-                            if (archetypeChunk.getReferenceTo(i).isValid()) {
-                                store.removeEntity(archetypeChunk.getReferenceTo(i), RemoveReason.REMOVE);
-                            } else {
-                                AnglersAlmanac.LOGGER.atWarning().log("Something went wrong with the bobber");
-                            }
-                        });
-                    } catch (RuntimeException e) {
-                        AnglersAlmanac.LOGGER.atWarning().withCause(e).log("Failed to remove bobber");
-                    }
-                }
-                if (player.getReference() == null) {
-                    try {
-                        commandBuffer.getExternalData().getWorld().execute(() -> {
-                            if (archetypeChunk.getReferenceTo(i).isValid()) {
-                                store.removeEntity(archetypeChunk.getReferenceTo(i), RemoveReason.REMOVE);
-                            } else {
-                                AnglersAlmanac.LOGGER.atWarning().log("Something went wrong with the bobber (no player ref)");
-                            }
-                        });
-                    } catch (RuntimeException e) {
-                        AnglersAlmanac.LOGGER.atWarning().withCause(e).log("Failed to remove bobber");
-                    }
+                    removeBobber(archetypeChunk, i, store, commandBuffer, "Something went wrong with the bobber (no valid player ref)");
                     return;
                 }
-                playerTransform = commandBuffer.getComponent(player.getReference(), TransformComponent.getComponentType());
+                playerTransform = commandBuffer.getComponent(playerRef, TransformComponent.getComponentType());
                 Vector3d playerPos = playerTransform != null ? playerTransform.getPosition() : new Vector3d(0, -64, 0);
                 double distSq = getDistanceSquared(playerPos, transform != null ? transform.getPosition() : new Vector3d(0, -129, 0));
                 if (distSq > DespawnRange) {
-                    Ref<EntityStore> playerref = player.getReference();
-                    if (playerref != null) {
-                        UseRodInteraction.cancelFishing(commandBuffer, player, component.fishingRod, component.slot);
+                    PlayerRef playerRef1 = commandBuffer.getComponent(playerRef, PlayerRef.getComponentType());
+                    if (playerRef1 != null) {
+                        AnglersAlmanac.LOGGER.atInfo().log(playerRef1.getUsername() + " To far away from bobber, Despawn");
                     }
-                    PlayerRef playerRef1 = playerref.getStore().getComponent(playerref, PlayerRef.getComponentType());
-                    if (playerRef1 == null) {
-                        UseRodInteraction.cancelFishing(commandBuffer, player, component.fishingRod, component.slot);
-                    }
-                    AnglersAlmanac.LOGGER.atInfo().log(playerRef1.getUsername() + " To far away from bobber, Despawn");
                     UseRodInteraction.cancelFishing(commandBuffer, player, component.fishingRod, component.slot);
                     return;
                 }
             }
 
-            InventoryComponent.Hotbar inv = player.getReference().getStore().getComponent(player.getReference(), InventoryComponent.Hotbar.getComponentType());
+            Ref<EntityStore> playerRef = player.getReference();
+            InventoryComponent.Hotbar inv = commandBuffer.getComponent(playerRef, InventoryComponent.Hotbar.getComponentType());
             ItemStack heldItem = inv != null ? inv.getActiveItem() : null;
             FishingRodData meta = (heldItem != null) ? heldItem.getFromMetadataOrNull(FishingRodData.KEY, FishingRodData.CODEC) : null;
             UUIDComponent uuidComp = archetypeChunk.getComponent(i, UUIDComponent.getComponentType());
@@ -123,13 +87,7 @@ public class BobberSystem extends EntityTickingSystem<EntityStore> {
 
             if (!isLinked) {
                 if (component.fishingRod == null) {
-                    try {
-                        commandBuffer.getExternalData().getWorld().execute(() -> {
-                            store.removeEntity(archetypeChunk.getReferenceTo(i), RemoveReason.REMOVE);
-                        });
-                    } catch (RuntimeException e) {
-                        AnglersAlmanac.LOGGER.atWarning().withCause(e).log("Failed to remove bobber");
-                    }
+                    removeBobber(archetypeChunk, i, store, commandBuffer, "Something went wrong with the bobber (unlinked)");
                 } else {
                     UseRodInteraction.cancelFishing(commandBuffer, player, component.fishingRod, component.slot);
                 }
@@ -194,9 +152,15 @@ public class BobberSystem extends EntityTickingSystem<EntityStore> {
                 int audio = SoundEvent.getAssetMap().getIndex("AA_Fishing_Bubble");
                 World world = store.getExternalData().getWorld();
                 EntityStore store2 = world.getEntityStore();
-                world.execute(() -> {
-                    SoundUtil.playSoundEvent3dToPlayer(player.getReference(), audio, SoundCategory.SFX, transform.getPosition(), store2.getStore());
-                });
+                Ref<EntityStore> soundPlayerRef = player.getReference();
+                if (soundPlayerRef != null) {
+                    Vector3d soundPos = new Vector3d(transform.getPosition());
+                    world.execute(() -> {
+                        if (soundPlayerRef.isValid() && soundPlayerRef.getStore() == store2.getStore()) {
+                            SoundUtil.playSoundEvent3dToPlayer(soundPlayerRef, audio, SoundCategory.SFX, soundPos, store2.getStore());
+                        }
+                    });
+                }
                 // Reaction window: How long the player has to click.
                 float reactionWindow = 1.0f + random.nextFloat() * 2.0f;
                 component.setCatchTimer(reactionWindow);
@@ -349,6 +313,21 @@ public class BobberSystem extends EntityTickingSystem<EntityStore> {
     @Override
     public Query<EntityStore> getQuery() {
         return Query.and(BobberComponent.getComponentType());
+    }
+
+    private void removeBobber(@Nonnull ArchetypeChunk<EntityStore> archetypeChunk, int index, @Nonnull Store<EntityStore> store, @Nonnull CommandBuffer<EntityStore> commandBuffer, @Nonnull String failureMessage) {
+        final Ref<EntityStore> bobberRef = archetypeChunk.getReferenceTo(index);
+        try {
+            commandBuffer.getExternalData().getWorld().execute(() -> {
+                if (bobberRef.isValid()) {
+                    store.removeEntity(bobberRef, RemoveReason.REMOVE);
+                } else {
+                    AnglersAlmanac.LOGGER.atWarning().log(failureMessage);
+                }
+            });
+        } catch (RuntimeException e) {
+            AnglersAlmanac.LOGGER.atWarning().withCause(e).log("Failed to remove bobber");
+        }
     }
 
     private double getDistanceSquared(Vector3d pos1, Vector3d pos2) {
