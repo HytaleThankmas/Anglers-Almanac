@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 
 import java.net.InetSocketAddress;
 import java.net.Socket;
+import java.sql.DriverManager;
 import java.util.Map;
 import java.util.UUID;
 
@@ -16,6 +17,44 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class AlmanacDatabaseIT {
+
+    private static final java.util.Map<String, String> DOT_ENV = loadDotEnv();
+
+    private static java.util.Map<String, String> loadDotEnv() {
+        var map = new java.util.HashMap<String, String>();
+        var dir = java.nio.file.Path.of("").toAbsolutePath();
+        while (dir != null) {
+            var envFile = dir.resolve(".env");
+            if (java.nio.file.Files.isRegularFile(envFile)) {
+                try {
+                    for (String line : java.nio.file.Files.readAllLines(envFile)) {
+                        String trimmed = line.trim();
+                        if (trimmed.isEmpty() || trimmed.startsWith("#")) continue;
+                        int eq = trimmed.indexOf('=');
+                        if (eq > 0) {
+                            map.put(trimmed.substring(0, eq).trim(), trimmed.substring(eq + 1).trim());
+                        }
+                    }
+                } catch (Exception ignored) {
+                }
+                break;
+            }
+            dir = dir.getParent();
+        }
+        return map;
+    }
+
+    private static String envOrDefault(String key, String fallback) {
+        String val = System.getenv(key);
+        if (val != null && !val.isBlank()) return val;
+        String dotVal = DOT_ENV.get(key);
+        return (dotVal != null && !dotVal.isBlank()) ? dotVal : fallback;
+    }
+
+    private static final String PG_URL = envOrDefault("THANKMAS_TEST_POSTGRES_URL", "jdbc:postgresql://127.0.0.1:5432/hytale");
+    private static final String PG_USER = envOrDefault("THANKMAS_TEST_POSTGRES_USER", "hytale");
+    private static final String PG_PASS = envOrDefault("THANKMAS_TEST_POSTGRES_PASSWORD", "");
+    private static final String REDIS_URL = envOrDefault("THANKMAS_TEST_REDIS_URL", "redis://127.0.0.1:6379");
 
     private static boolean reachable(int port) {
         try (Socket socket = new Socket()) {
@@ -30,11 +69,11 @@ class AlmanacDatabaseIT {
         return new NetCore(new NetConfig(
                 id,
                 environment,
-                "jdbc:postgresql://127.0.0.1:5432/thankmas_test",
-                "thankmas",
-                "thankmas",
+                PG_URL,
+                PG_USER,
+                PG_PASS,
                 2,
-                "redis://127.0.0.1:6379",
+                REDIS_URL,
                 null,
                 0
         ));
@@ -43,11 +82,10 @@ class AlmanacDatabaseIT {
     @BeforeEach
     void requireServices() {
         assumeTrue(reachable(5432) && reachable(6379), "Postgres and Redis must be running");
-        try (var conn = java.sql.DriverManager.getConnection(
-                "jdbc:postgresql://127.0.0.1:5432/thankmas_test", "thankmas", "thankmas")) {
-            assumeTrue(conn.isValid(1), "thankmas_test database must be accessible");
+        try (var conn = DriverManager.getConnection(PG_URL, PG_USER, PG_PASS)) {
+            assumeTrue(conn.isValid(1), "Postgres test database must be accessible");
         } catch (Exception e) {
-            assumeTrue(false, "thankmas_test database is not accessible: " + e.getMessage());
+            assumeTrue(false, "Postgres test database is not accessible: " + e.getMessage());
         }
     }
 
