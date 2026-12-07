@@ -53,14 +53,12 @@ dependencies {
 
     implementation("com.google.guava:guava:33.5.0-jre")
     implementation("com.google.code.gson:gson:2.11.0")
-    implementation("org.xerial:sqlite-jdbc:3.51.1.0")
-    implementation("com.zaxxer:HikariCP:6.2.1")
-    implementation("org.postgresql:postgresql:42.7.4")
     implementation("com.github.ben-manes.caffeine:caffeine:3.2.3")
     implementation("org.projectlombok:lombok:1.18.46")
     annotationProcessor('org.projectlombok:lombok:1.18.46')
 
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
+    testImplementation("com.melodic:ThankmasNet:1.0.0")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 
     //implementation(files("../libs/Creditor-1.0.4.jar"))
@@ -68,6 +66,8 @@ dependencies {
     implementation("com.github.rm20killer:CodecAnnotation:163cdff")
 
     compileOnly(files("../libs/Thankmas-Vault-0.0.1.jar"))
+
+    compileOnly("com.melodic:ThankmasNet:1.0.0")
 
 }
 
@@ -84,6 +84,7 @@ repositories {
     }
     maven { url 'https://jitpack.io' }
     maven { url "https://www.cursemaven.com" }
+    maven { url = uri("https://gitlab.melodicalbuild.com/api/v4/projects/72/packages/maven") }
 }
 
 // Updates the manifest.json file with the latest properties defined in the
@@ -118,10 +119,11 @@ tasks.named('shadowJar') {
 
     minimize {
         exclude(dependency('com.github.ben-manes.caffeine:caffeine:.*'))
-        exclude(dependency('org.xerial:sqlite-jdbc:.*'))
-        exclude(dependency('com.zaxxer:HikariCP:.*'))
-        exclude(dependency('org.postgresql:postgresql:.*'))
     }
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
 }
 
 // Ensure the shaded jar is produced during a normal build.

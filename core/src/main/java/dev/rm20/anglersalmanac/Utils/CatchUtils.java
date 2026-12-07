@@ -425,59 +425,54 @@ public class CatchUtils implements ICatchManager {
         assert uuid != null;
         boolean isLegendary = loot.getRarity().equalsIgnoreCase("Legendary");
         MinigamePRating.PerformanceRating rating = Minigame.getPerformanceRating(ratingScore);
-        CompletableFuture.supplyAsync(() -> {
-            String lootid = FishLootManager.getIdFromItemID(loot.getItemID());
-            if (lootid == null) {
-                lootid = loot.getItemID();
-            }
-            return AnglersAlmanac.getInstance().database.saveCatch(uuid.getUuid().toString(), lootid, isLegendary, rating);
-        }).thenAccept(isNewDiscovery -> {
-            long endTime = System.currentTimeMillis();
-            long duration = endTime - startTime;
-            if (duration > 100) {
-                AnglersAlmanac.LOGGER.atWarning().log("Slow DB Write: " + duration + "ms for player " + uuid.getUuid());
-            }
+        String lootid = FishLootManager.getIdFromItemID(loot.getItemID());
+        if (lootid == null) {
+            lootid = loot.getItemID();
+        }
+        AnglersAlmanac.getInstance().database.saveCatchAsync(uuid.getUuid().toString(), lootid, isLegendary, rating)
+                .thenAccept(isNewDiscovery -> {
+                    long duration = System.currentTimeMillis() - startTime;
+                    if (duration > 100) {
+                        AnglersAlmanac.LOGGER.atWarning().log("Slow DB Write: " + duration + "ms for player " + uuid.getUuid());
+                    }
 
-            //AnglersAlmanac.LOGGER.atInfo().log("DB Write: " +duration+"ms for player "+uuid.getUuid());
+                    if (playerRef1 == null) return;
+                    var world = player.getWorld();
+                    if (world == null) return;
 
+                    world.execute(() -> {
+                        dispatchCaughtFishEvents(loot, isNewDiscovery, isLegendary, player, ratingScore);
+                        ItemStack itemStack = new ItemStack(loot.getItemID(), 1);
+                        String fishDisplayName = Message.translation(itemStack.getItem().getTranslationKey()).getAnsiMessage();
+                        if (loot.getItemID() != null && loot.getItemID().startsWith("Fish_") && loot.getFishSize() != null) {
+                            fishDisplayName = fishDisplayName + " (" + loot.getFishSize().getDisplayName() + ")";
+                        }
 
-            if (playerRef1 == null) return;
-            dispatchCaughtFishEvents(loot, isNewDiscovery, isLegendary, player, ratingScore);
-            ItemStack itemStack = new ItemStack(loot.getItemID(),1);
-            String fishDisplayName = Message.translation(itemStack.getItem().getTranslationKey()).getAnsiMessage();
-            if (loot.getItemID() != null && loot.getItemID().startsWith("Fish_") && loot.getFishSize() != null) {
-                fishDisplayName = fishDisplayName + " (" + loot.getFishSize().getDisplayName() + ")";
-            }
+                        String headerKey;
+                        String soundKey;
+                        if (isNewDiscovery) {
+                            if (isLegendary) {
+                                headerKey = "anglersalmanac.fishing.caught.legDiscovered";
+                                soundKey = "AA_Fishing_Book_New_Fish_2";
+                            } else {
+                                headerKey = "anglersalmanac.fishing.caught.newFish";
+                                soundKey = "AA_Fishing_Book_New_Fish_1";
+                            }
+                        } else {
+                            headerKey = "anglersalmanac.fishing.caught.nonFish";
+                            soundKey = "AA_Fishing_Book_New_Fish_1";
+                        }
+                        Color color = (isNewDiscovery && isLegendary) ? Color.YELLOW : Color.GREEN;
 
-            if (isNewDiscovery) {
-                if (isLegendary) {
-                    showDiscoveryUI(playerRef1, fishDisplayName, "anglersalmanac.fishing.caught.legDiscovered", Color.YELLOW);
-                    int audio = SoundEvent.getAssetMap().getIndex("AA_Fishing_Book_New_Fish_2");
-                    assert player.getWorld() != null;
-                    player.getWorld().execute(() -> {
+                        showDiscoveryUI(playerRef1, fishDisplayName, headerKey, color);
+                        int audio = SoundEvent.getAssetMap().getIndex(soundKey);
                         SoundUtil.playSoundEvent2dToPlayer(playerRef1, audio, SoundCategory.UI);
+                        BookPageManager.invalidateCache(String.valueOf(playerRef1.getUuid()));
                     });
-                } else {
-                    showDiscoveryUI(playerRef1, fishDisplayName, "anglersalmanac.fishing.caught.newFish", Color.GREEN);
-                    int audio = SoundEvent.getAssetMap().getIndex("AA_Fishing_Book_New_Fish_1");
-                    assert player.getWorld() != null;
-                    player.getWorld().execute(() -> {
-                        SoundUtil.playSoundEvent2dToPlayer(playerRef1, audio, SoundCategory.UI);
-                    });
-                }
-            } else {
-                showDiscoveryUI(playerRef1, fishDisplayName, "anglersalmanac.fishing.caught.nonFish", Color.GREEN);
-                int audio = SoundEvent.getAssetMap().getIndex("AA_Fishing_Book_New_Fish_1");
-                assert player.getWorld() != null;
-                player.getWorld().execute(() -> {
-                    SoundUtil.playSoundEvent2dToPlayer(playerRef1, audio, SoundCategory.UI);
+                }).exceptionally(ex -> {
+                    AnglersAlmanac.LOGGER.atSevere().withCause(ex).log("Database error");
+                    return null;
                 });
-            }
-            BookPageManager.invalidateCache(String.valueOf(playerRef1.getUuid()));
-        }).exceptionally(ex -> {
-            AnglersAlmanac.LOGGER.atSevere().withCause(ex).log("Database error");
-            return null;
-        });
     }
 
     public static void dispatchCaughtFishEvents(FishLoot item, boolean isNew, boolean isLegendary, Player player, int ratingScore) {

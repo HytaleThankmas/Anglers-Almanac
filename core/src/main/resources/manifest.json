@@ -1,7 +1,7 @@
 {
     "Group": "dev.rm20",
     "Name": "AnglersAlmanac",
-    "Version": "1.2.2-Thankmas",
+    "Version": "1.2.3-Thankmas",
     "Description": "The Ultimate Fishing Overhaul for Orbis",
     "Authors": [
         {
@@ -19,7 +19,7 @@
     "Main": "dev.rm20.anglersalmanac.AnglersAlmanac",
     "ServerVersion": ">=0.8.0 <0.9.0",
     "Dependencies": {
-        
+        "Melodic:ThankmasNet": "*"
     },
     "OptionalDependencies": {
         "Ziggfreed:MMOSkillTree": "*",

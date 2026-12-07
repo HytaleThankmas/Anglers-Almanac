@@ -18,7 +18,7 @@ public class AnglersAlmanacConfig {
     @Getter
     @Setter
     @CodecAnnotations.Field(value = "MinigameToUse", doc = "The name of the minigame logic to use for fishing.")
-    private String MinigameToUse = "TensionBar";
+    private String MinigameToUse = "NoMinigame";
 
     @Getter
     @Setter
@@ -38,7 +38,7 @@ public class AnglersAlmanacConfig {
     @Getter
     @Setter
     @CodecAnnotations.Field( value = "ShouldHookEntities", doc = "If entities can be hooked (including players)")
-    private Boolean HookEntities = true;
+    private Boolean HookEntities = false;
 
     @Getter
     @Setter
