@@ -22,7 +22,7 @@ import java.util.concurrent.TimeUnit;
 public class BookPageManager {
 
     private static final Cache<String, AlmanacDatabase.PlayerStatsData> statsCache = Caffeine.newBuilder()
-            .expireAfterAccess(5, TimeUnit.MINUTES)
+            .expireAfterWrite(15, TimeUnit.SECONDS)
             .maximumSize(128)
             .build();
 
@@ -71,8 +71,6 @@ public class BookPageManager {
 //                return null;
 //            });
         }
-        AlmanacDatabase db = AnglersAlmanac.getInstance().database;
-        AlmanacDatabase.PlayerStatsData stats = db.getPlayerStats(playerUUID);
     }
 
     private static void renderPage(Player player, int page, String playerUUID, String playerName, AlmanacDatabase.PlayerStatsData stats)

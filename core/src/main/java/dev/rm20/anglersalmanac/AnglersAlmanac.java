@@ -68,7 +68,7 @@ public class AnglersAlmanac extends JavaPlugin {
 
 
         //start database
-        this.database = new AlmanacDatabase();
+        this.database = new AlmanacDatabase(this.getDataDirectory());
         AnglersAlmanacAPI.getConfig().save();
         AnglersAlmanacAPI.getMinigameConfig().save();
 

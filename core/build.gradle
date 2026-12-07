@@ -52,10 +52,16 @@ dependencies {
     }
 
     implementation("com.google.guava:guava:33.5.0-jre")
+    implementation("com.google.code.gson:gson:2.11.0")
     implementation("org.xerial:sqlite-jdbc:3.51.1.0")
+    implementation("com.zaxxer:HikariCP:6.2.1")
+    implementation("org.postgresql:postgresql:42.7.4")
     implementation("com.github.ben-manes.caffeine:caffeine:3.2.3")
     implementation("org.projectlombok:lombok:1.18.46")
     annotationProcessor('org.projectlombok:lombok:1.18.46')
+
+    testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 
     //implementation(files("../libs/Creditor-1.0.4.jar"))
     //implementation("curse.maven:creditor-1560961:8195970")
@@ -114,6 +120,7 @@ tasks.named('shadowJar') {
         exclude(dependency('com.github.ben-manes.caffeine:caffeine:.*'))
         exclude(dependency('org.xerial:sqlite-jdbc:.*'))
         exclude(dependency('com.zaxxer:HikariCP:.*'))
+        exclude(dependency('org.postgresql:postgresql:.*'))
     }
 }
 
