@@ -58,7 +58,7 @@ dependencies {
     annotationProcessor('org.projectlombok:lombok:1.18.46')
 
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
-    testImplementation("com.melodic:ThankmasNet:1.0.1")
+    testImplementation("com.melodic:ThankmasNet:1.1.0")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 
     //implementation(files("../libs/Creditor-1.0.4.jar"))
@@ -67,7 +67,7 @@ dependencies {
 
     compileOnly(files("../libs/Thankmas-Vault-0.0.1.jar"))
 
-    compileOnly("com.melodic:ThankmasNet:1.0.1")
+    compileOnly("com.melodic:ThankmasNet:1.1.0")
 
 }
 
